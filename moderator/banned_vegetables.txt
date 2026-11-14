@@ -1,0 +1,34 @@
+# Left out on purpose: words with other meanings (squash, corn, pepper, chard -> "orchard")
+artichoke
+arugula
+asparagus
+beet
+bell pepper
+bok choy
+broccoli
+brussels sprout
+cabbage
+carrot
+cauliflower
+celery
+cucumber
+eggplant
+garlic
+kale
+leek
+lettuce
+okra
+onion
+parsnip
+pea
+potato
+pumpkin
+radish
+rutabaga
+scallion
+shallot
+spinach
+tomato
+turnip
+yam
+zucchini

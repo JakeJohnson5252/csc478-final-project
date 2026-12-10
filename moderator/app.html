@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Question of the Moment</title>
+<style>
+  :root {
+    --bg: #f4f5f7; --card: #fff; --text: #1d2330; --muted: #5d6576; --border: #dde1e8;
+    --accent: #2f6fde; --accent-text: #fff; --mine: #eef4ff;
+    --ok-bg: #e5f6ea; --ok: #1b6b34; --warn-bg: #fff4dc; --warn: #7a5300; --bad-bg: #fde8e8; --bad: #9b1c1c;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14171d; --card: #1e232c; --text: #e8ebf1; --muted: #9aa3b4; --border: #333a47;
+      --accent: #5b8ff0; --accent-text: #0d1220; --mine: #23304a;
+      --ok-bg: #173323; --ok: #8fe0a8; --warn-bg: #3a2e12; --warn: #f5cf73; --bad-bg: #3d1a1a; --bad: #f3a3a3;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 17px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); }
+  main { max-width: 640px; margin: 0 auto; padding: 24px 16px 48px; }
+  header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 16px; }
+  h1 { font-size: 1.25rem; margin: 0; }
+  .who { color: var(--muted); font-size: .95rem; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 20px; margin-bottom: 16px; }
+  .question { font-size: 1.4rem; font-weight: 600; margin: 0 0 16px; }
+  textarea, input { width: 100%; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+  textarea { min-height: 96px; resize: vertical; }
+  textarea:focus, input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .row { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+  button { font: inherit; font-weight: 600; min-height: 44px; padding: 0 20px; border-radius: 10px; cursor: pointer; border: 1px solid var(--border); background: var(--card); color: var(--text); }
+  button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  .link { background: none; border: 0; padding: 0; min-height: 0; color: var(--accent); font-weight: 400; text-decoration: underline; }
+  .hint { color: var(--muted); font-size: .85rem; margin-left: auto; align-self: center; }
+  .banner { border-radius: 10px; padding: 12px 14px; margin-top: 14px; font-weight: 500; }
+  .banner.ok { background: var(--ok-bg); color: var(--ok); }
+  .banner.warn { background: var(--warn-bg); color: var(--warn); }
+  .banner.bad { background: var(--bad-bg); color: var(--bad); }
+  h2 { font-size: 1rem; color: var(--muted); margin: 24px 0 10px; font-weight: 600; }
+  ul { list-style: none; padding: 0; margin: 0; }
+  li { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; margin-bottom: 8px; }
+  li.mine { background: var(--mine); }
+  li .name { font-weight: 600; font-size: .9rem; }
+  li .text { white-space: pre-wrap; word-break: break-word; }
+  .empty { color: var(--muted); text-align: center; padding: 16px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>💬 Question of the Moment</h1>
+    <span class="who" id="who" hidden>Hi, <strong id="whoName"></strong> · <button class="link" id="changeName">not you?</button></span>
+  </header>
+
+  <section class="card" id="nameCard" hidden>
+    <p class="question">What's your name?</p>
+    <form id="nameForm">
+      <input id="nameInput" maxlength="30" placeholder="e.g. Jake" autocomplete="nickname" required>
+      <div class="row"><button class="primary" type="submit">Let's go</button></div>
+    </form>
+  </section>
+
+  <div id="appArea" hidden>
+    <section class="card">
+      <p class="question" id="question">Loading a question…</p>
+      <form id="answerForm">
+        <textarea id="answer" maxlength="500" placeholder="Type your answer…" aria-label="Your answer"></textarea>
+        <div class="row">
+          <button class="primary" type="submit" id="submitBtn">Submit</button>
+          <button type="button" id="nextBtn">New question</button>
+          <span class="hint">Enter to send · Shift+Enter for a new line</span>
+        </div>
+      </form>
+      <div class="banner" id="banner" role="status" hidden></div>
+    </section>
+
+    <h2>What others said</h2>
+    <ul id="answers"></ul>
+  </div>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let user = null, questionId = null, banned = false;
+
+function loadName() { try { return localStorage.getItem("name"); } catch { return null; } }
+function saveName(n) { try { localStorage.setItem("name", n); } catch {} }
+
+function show(kind, html) {
+  const b = $("banner");
+  b.className = "banner " + kind;
+  b.innerHTML = html;
+  b.hidden = false;
+}
+
+function esc(s) { const d = document.createElement("div"); d.textContent = s; return d.innerHTML; }
+
+async function api(path, opts) {
+  const r = await fetch(path, opts);
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(body.detail || "Something went wrong."), { status: r.status });
+  return body;
+}
+
+function setBanned() {
+  banned = true;
+  $("answer").disabled = $("submitBtn").disabled = true;
+  show("bad", "⛔ You've been banned for repeated violations.");
+}
+
+function setUser(name) {
+  user = name;
+  $("whoName").textContent = name;
+  $("who").hidden = false;
+  $("nameCard").hidden = true;
+  $("appArea").hidden = false;
+  banned = false;
+  $("answer").disabled = $("submitBtn").disabled = false;
+  $("banner").hidden = true;
+  api("/api/status?user_id=" + encodeURIComponent(name))
+    .then((s) => { if (s.banned) setBanned(); })
+    .catch(() => {});
+  if (questionId === null) nextQuestion(); else loadAnswers();
+}
+
+function askName() {
+  $("appArea").hidden = true;
+  $("who").hidden = true;
+  $("nameCard").hidden = false;
+  $("nameInput").value = user || "";
+  $("nameInput").focus();
+}
+
+async function nextQuestion() {
+  try {
+    const q = await api("/api/question" + (questionId ? "?exclude=" + questionId : ""));
+    questionId = q.id;
+    $("question").textContent = q.text;
+    $("answer").value = "";
+    if (!banned) $("banner").hidden = true;
+    await loadAnswers();
+    if (!banned) $("answer").focus();
+  } catch (e) { show("bad", esc(e.message)); }
+}
+
+async function loadAnswers() {
+  const list = await api("/api/answers?question_id=" + questionId);
+  const ul = $("answers");
+  ul.innerHTML = list.length ? "" : '<li class="empty">No answers yet. Be the first!</li>';
+  for (const a of list) {
+    const li = document.createElement("li");
+    if (a.user_id === user) li.className = "mine";
+    li.innerHTML = `<div class="name">${esc(a.user_id)}${a.user_id === user ? " (you)" : ""}</div><div class="text">${esc(a.text)}</div>`;
+    ul.appendChild(li);
+  }
+}
+
+async function submit() {
+  const text = $("answer").value.trim();
+  if (!text || banned) { if (!text) show("warn", "Type an answer first."); return; }
+  $("submitBtn").disabled = true;
+  try {
+    const r = await api("/api/answers", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ user_id: user, question_id: questionId, text }),
+    });
+    if (r.status === "published") {
+      $("answer").value = "";
+      show("ok", "✅ Published!");
+      await loadAnswers();
+    } else if (r.banned) {
+      setBanned();
+    } else {
+      const words = r.matched.map((w) => "<strong>" + esc(w) + "</strong>").join(", ");
+      const left = r.strikes_left === 1 ? "1 strike left" : r.strikes_left + " strikes left";
+      show("warn", `⚠️ Your answer wasn't published because it contains ${words}. ${left}.`);
+    }
+  } catch (e) {
+    if (e.status === 403) setBanned(); else show("bad", esc(e.message));
+  } finally {
+    if (!banned) $("submitBtn").disabled = false;
+  }
+}
+
+$("nameForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const n = $("nameInput").value.trim();
+  if (n) { saveName(n); setUser(n); }
+});
+$("changeName").addEventListener("click", askName);
+$("answerForm").addEventListener("submit", (e) => { e.preventDefault(); submit(); });
+$("answer").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); submit(); }
+});
+$("nextBtn").addEventListener("click", nextQuestion);
+
+const saved = loadName();
+if (saved) setUser(saved); else askName();
+</script>
+</body>
+</html>

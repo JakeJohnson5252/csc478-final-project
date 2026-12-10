@@ -1,4 +1,3 @@
-# docker build --build-arg SERVICE=classify -t moderator-classify:0.2 .
 FROM python:3.12-slim
 
 ARG SERVICE

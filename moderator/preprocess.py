@@ -19,10 +19,10 @@ LONG_RUN = re.compile(r"([a-z])\1{2,}")
 
 
 def normalize_token(chunk):
-    chunk = chunk.strip(EDGE_PUNCT)  # before LEET, so "job!" doesn't become "jobi"
+    chunk = chunk.strip(EDGE_PUNCT) 
     chunk = chunk.translate(LEET)
     chunk = NON_LETTER.sub("", chunk)
-    chunk = LONG_RUN.sub(r"\1\1", chunk)  # shrink to 2, not 1, or "beet" becomes "bet"
+    chunk = LONG_RUN.sub(r"\1\1", chunk) 
     return chunk
 
 

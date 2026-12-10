@@ -1,4 +1,5 @@
 import logging
+import os
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -51,7 +52,12 @@ class Matcher:
         return sorted(found)
 
 
-log = logging.getLogger("uvicorn.error")
+# child of uvicorn's logger: still prints to stdout, plus the file the log sidecar reads
+log = logging.getLogger("uvicorn.error.decisions")
+if os.getenv("LOG_FILE"):
+    _fh = logging.FileHandler(os.environ["LOG_FILE"])
+    _fh.setFormatter(logging.Formatter("%(asctime)s %(message)s"))
+    log.addHandler(_fh)
 matcher = Matcher(load_banned(Path(__file__).parent / "banned_vegetables.txt"))
 
 app = FastAPI(title="classify")

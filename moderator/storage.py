@@ -10,7 +10,7 @@ from moderator.models import FlagRecord
 
 app = FastAPI(title="storage")
 lock = threading.Lock()
-FLAGS_PATH = Path("/data/flags.jsonl")
+FLAGS_PATH = Path(os.getenv("DATA_DIR", "/data")) / "flags.jsonl"
 
 
 @app.get("/health")
@@ -29,9 +29,10 @@ def add_flag(rec: FlagRecord):
 
 
 @app.get("/flags", response_model=list[FlagRecord])
-def list_flags():
+def list_flags(user_id: str | None = None):
     if not FLAGS_PATH.exists():
         return []
     with lock:
         lines = FLAGS_PATH.read_text(encoding="utf-8").splitlines()
-    return [FlagRecord(**json.loads(ln)) for ln in lines if ln.strip()]
+    recs = [FlagRecord(**json.loads(ln)) for ln in lines if ln.strip()]
+    return [r for r in recs if r.user_id == user_id] if user_id else recs

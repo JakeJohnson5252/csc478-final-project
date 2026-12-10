@@ -63,9 +63,10 @@ async def moderate(req: ModerationRequest):
 
 
 @app.get("/flags", response_model=list[FlagRecord], dependencies=[Depends(require_key)])
-async def flags():
+async def flags(user_id: str | None = None):
     try:
-        r = await client.get(f"{STORAGE_URL}/flags")
+        params = {"user_id": user_id} if user_id else None
+        r = await client.get(f"{STORAGE_URL}/flags", params=params)
         r.raise_for_status()
     except httpx.HTTPError as e:
         log.error("storage failure: %r", e)
